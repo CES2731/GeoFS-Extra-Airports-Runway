@@ -1066,5 +1066,29 @@
         "freq": null,
         "slope": 3.0,
         "major": true
+    },
+    {
+        "icao": "ZSOF",
+        "ident": "14",
+        "lat": 31.7896336719031,
+        "lon": 117.28761377909602,
+        "heading": 135.3,
+        "lengthFt": 9843,
+        "widthFt": 172,
+        "freq": null,
+        "slope": 3.0,
+        "major": true
+    },
+    {
+        "icao": "ZSOF",
+        "ident": "23",
+        "lat": 31.77044814402011,
+        "lon": 117.309891734833,
+        "heading": 315.3,
+        "lengthFt": 9843,
+        "widthFt": 172,
+        "freq": null,
+        "slope": 3.0,
+        "major": true
     }
 ]
