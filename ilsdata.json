@@ -1066,5 +1066,53 @@
         "freq": null,
         "slope": 3.0,
         "major": true
+    },
+    {
+        "icao": "ZSOF",
+        "ident": "14",
+        "lat": 31.7896336719031,
+        "lon": 117.28761377909602,
+        "heading": 135.3,
+        "lengthFt": 9843,
+        "widthFt": 172,
+        "freq": null,
+        "slope": 3.0,
+        "major": true
+    },
+    {
+        "icao": "ZSOF",
+        "ident": "23",
+        "lat": 31.77044814402011,
+        "lon": 117.309891734833,
+        "heading": 315.3,
+        "lengthFt": 9843,
+        "widthFt": 172,
+        "freq": null,
+        "slope": 3.0,
+        "major": true
+    },
+    {
+        "icao": "ZBYN",
+        "ident": "13R",
+        "lat": 37.74462885781815,
+        "lon": 112.62299176294029,
+        "heading": 127,
+        "lengthFt": 11811,
+        "widthFt": 148,
+        "freq": 108550,
+        "slope": 3.0,
+        "major": true
+    },
+    {
+        "icao": "ZBYN",
+        "ident": "31L",
+        "lat": 37.72512511411428,
+        "lon": 112.655608702436,
+        "heading": 307,
+        "lengthFt": 11811,
+        "widthFt": 148,
+        "freq": 109700,
+        "slope": 3.0,
+        "major": true
     }
 ]
