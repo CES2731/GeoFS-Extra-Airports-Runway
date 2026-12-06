@@ -62,6 +62,7 @@ the new added runways have **usable PAPI light** ,**usebale ILS** , **Tp point o
 * ZSWF RWY17/35
 * ZBHH RWY07/25 RWY08/26 (**Hohhot Shengle Int.**)
 * ZSOF RWY14/23 (**Hefei Luogang,now closed**)
+* ZBYN RWY13R/31L
 
 </details>
 
