@@ -1090,5 +1090,29 @@
         "freq": null,
         "slope": 3.0,
         "major": true
+    },
+    {
+        "icao": "ZBYN",
+        "ident": "13R",
+        "lat": 37.74462885781815,
+        "lon": 112.62299176294029,
+        "heading": 127,
+        "lengthFt": 11811,
+        "widthFt": 148,
+        "freq": 108550,
+        "slope": 3.0,
+        "major": true
+    },
+    {
+        "icao": "ZBYN",
+        "ident": "31L",
+        "lat": 37.72512511411428,
+        "lon": 112.655608702436,
+        "heading": 307,
+        "lengthFt": 11811,
+        "widthFt": 148,
+        "freq": 109700,
+        "slope": 3.0,
+        "major": true
     }
 ]
