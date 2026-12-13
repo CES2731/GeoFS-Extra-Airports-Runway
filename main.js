@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Extra Airport Runways
 // @namespace    http://tampermonkey.net/
-// @version      2026-12-13
+// @version      2026-12-13.1
 // @description  Extra Runways + custom ATC/ATIS frequencies (GeoFS 4.0 compatible)
-// @author       CES2731/Deepseek Harness
+// @author       CES2731/Deepseek
 // @match        https://www.geo-fs.com/geofs.php*
 // @match        https://*.geo-fs.com/geofs.php*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=geo-fs.com
@@ -27,11 +27,11 @@
             ],
         // GeoFS 4.0 ATC 管制频率（可选文件，格式见 loadComData 上方的注释）
         ATC_DATA_URLS: [
-            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/atcdata2.json'
+            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/atcdata.json'
         ],
         // 机场 ATIS 频率（可选文件，格式见 loadComData 上方的注释）
         ATIS_DATA_URLS: [
-            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/atisdata2.json'
+            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/atisdata.json'
         ]
     };
     // ====================================================
@@ -146,7 +146,54 @@
         return addedNav;
     }
 
+    // 同一个跑道端可能同时出现在 runways.json（覆盖层）和 ilsdata*.json（ILS）里，
+    // 旧逻辑会在同一坐标重复注册：两个跑道台站 + 两个重叠的地图标记，
+    // 另外 ILS 还会多生成一个 "07X" 台站。这里按坐标去重，并把 ILS 合并进已有跑道。
+    const registeredRunwayEnds = [];   // { runway }
+
+    function findRegisteredRunwayEnd(icao, lat, lon) {
+        const code = String(icao || '').toUpperCase();
+        const latNum = parseFloat(lat);
+        const lonNum = parseFloat(lon);
+        if (!code || isNaN(latNum) || isNaN(lonNum)) return null;
+        for (const entry of registeredRunwayEnds) {
+            if (String(entry.runway.icao || '').toUpperCase() !== code) continue;
+            // 0.0005° ≈ 55m：足以匹配同一跑道端，又不会误合并平行跑道
+            if (Math.abs(entry.runway.lat - latNum) < 0.0005 &&
+                Math.abs(entry.runway.lon - lonNum) < 0.0005) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    // 把 ilsdata 的 ILS 信息合并进 runways.json 已注册的跑道端（不再新增台站/标记）
+    function mergeIlsIntoRunway(entry, ilsData) {
+        const runway = entry.runway;
+        runway.freq = ilsData.freq;
+        runway.type = 'ILS';
+        runway.slope = ilsData.slope || runway.slope;
+        if (ilsData.ident && ilsData.ident !== runway.ident) {
+            runway.ident = ilsData.ident;
+            runway.name = makeRunwayName(ilsData.ident, runway.icao);
+        }
+        // 如果这条跑道已经注册过（有 id），补进该频率的台站列表，供 NAV 无线电选择；
+        // 尚未注册的跑道不用手动补，之后 addNavaid 会带 freq 自动写入
+        if (runway.id !== null && runway.id !== undefined && geofs.nav && geofs.nav.frequencies) {
+            const bucket = geofs.nav.frequencies[ilsData.freq] || (geofs.nav.frequencies[ilsData.freq] = []);
+            if (bucket.indexOf(runway) === -1) bucket.push(runway);
+        }
+        return runway;
+    }
+
     function registerRunwayOnMap(runwayData) {
+        const existing = findRegisteredRunwayEnd(runwayData.icao, runwayData.lat, runwayData.lon);
+        if (existing) {
+            // 同一跑道端只保留一份；这次带来 ILS 频率的话，合并进已有跑道
+            if (runwayData.freq && !existing.runway.freq) mergeIlsIntoRunway(existing, runwayData);
+            return existing.runway;
+        }
+        registeredRunwayEnds.push({ runway: runwayData });
         if (!isMapApiReady()) {
             // 地图 API 尚未初始化：先排队，等就绪后统一注册（返回跑道对象表示已受理）
             pendingMapTasks.push(() => registerRunwayNow(runwayData));
@@ -332,33 +379,14 @@
             major: major,
             freq: freq || undefined,
             slope: slope,
-            type: 'RNW'
+            // 带 ILS 频率的跑道直接按 ILS 注册（与原生数据一致）：
+            // 只产生一个跑道台站 + 一个地图标记，不再额外生成 "07X" 台站
+            type: freq ? 'ILS' : 'RNW'
         };
 
-        // 新版：导航数据与地图标记必须一起注册，否则地图上不会出现跑道
+        // 新版：导航数据与地图标记必须一起注册，否则地图上不会出现跑道。
+        // 如果同一跑道端已经在 runways.json（覆盖层）里注册过，这里只会合并 ILS 频率，不会重复添加。
         const addedNav = registerRunwayOnMap(runwayData);
-
-        if (freq) {
-            const ilsData = {
-                icao: icao,
-                ident: ident + 'X',
-                name: `${icao} ${ident} ILS`,
-                lat: lat,
-                lon: lon,
-                heading: heading,
-                freq: freq,
-                slope: slope,
-                type: 'ILS'
-            };
-            // 新版 addNavaid 会自动把 ILS 写进 geofs.nav.frequencies，这里不再手动 push
-            runWhenMapReady(() => {
-                try {
-                    geofs.nav.addNavaid(ilsData);
-                } catch (err) {
-                    console.warn('⚠️ ILS 导航数据注册失败:', ilsData.name, err);
-                }
-            });
-        }
 
         return addedNav;
     }
