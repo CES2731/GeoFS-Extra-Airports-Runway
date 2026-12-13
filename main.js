@@ -20,18 +20,24 @@
 
     // ==================== 用户配置区域 ====================
     const CONFIG = {
-        GRID_DATA_URL: 'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/runways.json',
+        GRID_DATA_URL: [
+            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/runways.json',
+            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/runways2.json'
+            ],
         ILS_DATA_URLS: [
             'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/ilsdata.json',
-            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/ilsdata2.json'
+            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/ilsdata2.json',
+            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/ilsdata3.json'
             ],
         // GeoFS 4.0 ATC 管制频率（可选文件，格式见 loadComData 上方的注释）
         ATC_DATA_URLS: [
-            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/atcdata.json'
+            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/atcdata.json',
+            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/atcdata2.json'
         ],
         // 机场 ATIS 频率（可选文件，格式见 loadComData 上方的注释）
         ATIS_DATA_URLS: [
-            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/atisdata.json'
+            'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/atisdata.json',
+            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/atisdata2.json'
         ]
     };
     // ====================================================
