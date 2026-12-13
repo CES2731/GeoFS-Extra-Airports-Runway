@@ -46,5 +46,17 @@
         "freq": 110700,
         "slope": 3.0,
         "major": true
+    },
+    {
+        "icao": "ZSAM",
+        "ident": "07",
+        "lat": 24.5446857892634,
+        "lon": 118.33772953796333,
+        "heading": 57.93,
+        "lengthFt": 12467,
+        "widthFt": 148,
+        "freq": 110950,
+        "slope": 3.0,
+        "major": true
     }
 ]
