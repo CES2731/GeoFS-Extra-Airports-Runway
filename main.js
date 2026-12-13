@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Extra Airport Runways
 // @namespace    http://tampermonkey.net/
-// @version      2026-11-26
-// @description  Extra Runways (Optimized, compatible with the 2026-11 GeoFS map update)
+// @version      2026-12-13
+// @description  Extra Runways + custom ATC/ATIS frequencies (GeoFS 4.0 compatible)
 // @author       CES2731/Deepseek Harness
 // @match        https://www.geo-fs.com/geofs.php*
 // @match        https://*.geo-fs.com/geofs.php*
@@ -24,7 +24,15 @@
         ILS_DATA_URLS: [
             'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/ilsdata.json',
             'https://raw.githubusercontent.com/CES2731/GeoFS-Extra-Airports-Runway/refs/heads/main/ilsdata2.json'
-            ]
+            ],
+        // GeoFS 4.0 ATC 管制频率（可选文件，格式见 loadComData 上方的注释）
+        ATC_DATA_URLS: [
+            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/atcdata2.json'
+        ],
+        // 机场 ATIS 频率（可选文件，格式见 loadComData 上方的注释）
+        ATIS_DATA_URLS: [
+            'https://raw.githubusercontent.com/8888CP/runways-data/refs/heads/main/atisdata2.json'
+        ]
     };
     // ====================================================
 
@@ -115,6 +123,9 @@
     }
 
     function registerRunwayNow(runwayData) {
+        // 补全机场坐标（LOCATION 栏按 ICAO 传送），并记录给 ATC 跑道数据库
+        ensureAirportLocation(runwayData.icao, runwayData.lat, runwayData.lon);
+        rememberPluginAirportRunway(runwayData);
         let addedNav = null;
         try {
             addedNav = geofs.nav.addNavaid(runwayData);
@@ -396,6 +407,214 @@
         }
     }
 
+    // ---------- 第三部分：机场坐标补全 + ATC / ATIS 频率（GeoFS 4.0） ----------
+    // GeoFS 4.0 的 ATC 使用两张表：
+    //   · geofs.mainAirportList[ICAO] = [lat, lon]
+    //       —— LOCATION 栏输入 ICAO 传送、ATC 机场定位都查这张表；
+    //   · geofs.COMFrequencies[ICAO] = { TWR: 118.75, GND: [121.75], ATIS: 128.0, ... }
+    //       —— 地图跑道弹窗的塔台/ATIS 按钮、无线电可调频率、ATC 的 ATIS 播报都读它。
+    // 插件新增的机场不在原生数据里，所以这里按同样的 GitHub JSON 方式把两张表补齐。
+    //
+    // atcdata.json 支持三种写法（任选其一）：
+    //   1) [{ "icao":"ZUTF", "name":"Chengdu Tianfu Intl", "lat":30.3125, "lon":104.4414,
+    //        "TWR":118.75, "GND":[121.75], "APP":120.35, "CTR":124.85, "DEL":121.9 }]
+    //   2) [{ "icao":"ZUTF", "type":"TWR", "freq":118.75 }]
+    //   3) { "ZUTF": { "TWR":118.75, "ATIS":128.0 } }
+    // atisdata.json 只需要 ATIS，数组项可写成 { "icao":"ZUTF", "freq":[128.0] } 或
+    //   { "icao":"ZUTF", "ident":"01", "freq":128.0 }（ident 为跑道号，仅作说明用）。
+    const COM_TYPES = ['DEL', 'GND', 'TWR', 'DEP', 'APP', 'CTR', 'ATIS', 'CTAF', 'AFIS', 'UNICOM'];
+    const atcAirportNames = {};          // ICAO -> 机场名（ATC 呼号 / ATIS 播报用）
+    const pluginAirportRunways = [];     // 插件跑道，用于重建 ATC 跑道数据库
+    const pluginAirportRunwayKeys = new Set();
+    let atcRebuildPending = false;
+
+    // 写进 geofs.mainAirportList —— LOCATION 栏输入 ICAO 能传送的关键（原生已有坐标则不覆盖）
+    function ensureAirportLocation(icao, lat, lon, name) {
+        const code = String(icao || '').toUpperCase();
+        if (!code) return false;
+        if (name && !atcAirportNames[code]) atcAirportNames[code] = String(name);
+        if (lat == null || lon == null) return false;
+        const latNum = parseFloat(lat);
+        const lonNum = parseFloat(lon);
+        if (isNaN(latNum) || isNaN(lonNum)) return false;
+        if (!geofs.mainAirportList) return false;
+        if (geofs.mainAirportList[code]) return false;
+        geofs.mainAirportList[code] = [latNum, lonNum];
+        return true;
+    }
+
+    function rememberPluginAirportRunway(runwayData) {
+        const key = [runwayData.icao, runwayData.ident, runwayData.lat, runwayData.lon].join('|');
+        if (pluginAirportRunwayKeys.has(key)) return;
+        pluginAirportRunwayKeys.add(key);
+        pluginAirportRunways.push(runwayData);
+    }
+
+    // 写入 geofs.COMFrequencies：单值/数组都支持，写法与原生 frequencies.js 一致
+    function addComFrequency(icao, type, value) {
+        const code = String(icao || '').toUpperCase();
+        const kind = String(type || '').toUpperCase();
+        if (!code || COM_TYPES.indexOf(kind) === -1) return 0;
+        const freqs = (Array.isArray(value) ? value : [value])
+            .map(v => parseFloat(v))
+            .filter(v => !isNaN(v) && v >= 108 && v < 137);
+        if (!freqs.length) return 0;
+        if (!geofs.COMFrequencies) geofs.COMFrequencies = {};
+        const entry = geofs.COMFrequencies[code] || (geofs.COMFrequencies[code] = {});
+        const current = [].concat(entry[kind] || []);
+        let added = 0;
+        for (const freq of freqs) {
+            if (current.some(f => Math.abs(f - freq) < 0.0005)) continue;
+            current.push(freq);
+            added++;
+        }
+        if (added) entry[kind] = current.length === 1 ? current[0] : current;
+        return added;
+    }
+
+    // 把一条 JSON 记录展开成 { icao, type, value } 列表（兼容三种写法）
+    function collectComEntries(item, defaultType, out) {
+        if (!item || typeof item !== 'object') return out;
+        if (item.icao) {
+            const icao = String(item.icao).toUpperCase();
+            if (item.lat != null && item.lon != null) ensureAirportLocation(icao, item.lat, item.lon, item.name);
+            else if (item.name && !atcAirportNames[icao]) atcAirportNames[icao] = String(item.name);
+            let typed = false;
+            for (const key of Object.keys(item)) {
+                const type = key.toUpperCase();
+                if (COM_TYPES.indexOf(type) === -1) continue;
+                typed = true;
+                out.push({ icao, type, value: item[key] });
+            }
+            if (!typed && defaultType && item.freq != null) {
+                out.push({
+                    icao: icao,
+                    type: item.type ? String(item.type).toUpperCase() : defaultType,
+                    value: item.freq
+                });
+            }
+            return out;
+        }
+        for (const key of Object.keys(item)) {
+            const icao = String(key).toUpperCase();
+            const value = item[key];
+            if (value && typeof value === 'object' && !Array.isArray(value)) {
+                collectComEntries(Object.assign({ icao }, value), defaultType, out);
+            } else if (defaultType) {
+                out.push({ icao, type: defaultType, value });
+            }
+        }
+        return out;
+    }
+
+    // 让新频率立刻进入无线电可调列表（原生只在启动时构建一次）
+    function refreshTunableCOMFrequencies() {
+        const radio = geofs.radio;
+        if (!radio || typeof radio.loadCOMFrequencies !== 'function') return;
+        try {
+            radio.tunableCOMFrequencies = null;
+            radio.loadCOMFrequencies();
+            console.log(`📻 无线电可调频率已刷新：${(radio.tunableCOMFrequencies || []).length} 个`);
+        } catch (err) {
+            console.warn('⚠️ 无线电可调频率刷新失败:', err);
+        }
+    }
+
+    // 把插件跑道合并进 ATC 的跑道数据库（进场/离场/区调识别机场与跑道用）
+    let atcRebuildTimer = null;
+
+    function scheduleAtcRebuild(delay = 1500) {
+        if (atcRebuildTimer) clearTimeout(atcRebuildTimer);
+        atcRebuildTimer = setTimeout(() => {
+            atcRebuildTimer = null;
+            rebuildAtcDatabase();
+        }, delay);
+    }
+
+    function rebuildAtcDatabase() {
+        if (!pluginAirportRunways.length) return false;
+        const allRunways = geofs.nav && geofs.nav.allRunways;
+        if (!Array.isArray(allRunways) || !allRunways.length) {
+            // 原生 runways.json（约 5.7MB）还没下载完，等它完成后再合并
+            if (!atcRebuildPending) {
+                atcRebuildPending = true;
+                waitFor(
+                    () => Array.isArray(geofs.nav.allRunways) && geofs.nav.allRunways.length > 0,
+                    900000,
+                    '⏳ 等待 GeoFS 跑道数据库超时，ATC 跑道数据库未合并插件跑道'
+                ).then(ok => {
+                    atcRebuildPending = false;
+                    if (ok) rebuildAtcDatabase();
+                });
+            }
+            return false;
+        }
+        const extras = pluginAirportRunways.map(r => [
+            `${r.ident}|${atcAirportNames[r.icao] || r.icao}|${r.icao}`,
+            r.heading,
+            r.lat,
+            r.lon,
+            r.major === false ? 0 : 1,
+            r.freq || 0
+        ]);
+        const seen = new Set(allRunways.map(r => String(r[0]).toLowerCase() + '|' + r[2] + '|' + r[3]));
+        let pushed = 0;
+        for (const entry of extras) {
+            const key = String(entry[0]).toLowerCase() + '|' + entry[2] + '|' + entry[3];
+            if (seen.has(key)) continue;
+            seen.add(key);
+            allRunways.push(entry);
+            pushed++;
+        }
+        const atc = geofs.ATC;
+        if (atc && typeof atc.indexRunways === 'function') {
+            try {
+                atc.indexRunways(allRunways);
+                console.log(`🛫 ATC 跑道数据库已刷新（插件新增 ${pushed} 条，覆盖机场 ${Object.keys(atcAirportNames).length} 个）`);
+                return true;
+            } catch (err) {
+                console.warn('⚠️ ATC 跑道数据库刷新失败:', err);
+            }
+        }
+        return pushed > 0;
+    }
+
+    async function loadComData(url, defaultType, label) {
+        if (!url) return;
+        console.log(`📻 正在加载${label}: ${url}`);
+        try {
+            const response = await fetchWithTimeout(url, 30000);
+            if (!response.ok) {
+                if (response.status === 404) {
+                    console.warn(`⚠️ ${label}文件不存在（可选功能），已跳过`);
+                    return;
+                }
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const ready = await waitFor(
+                () => !!(geofs.COMFrequencies && geofs.mainAirportList),
+                300000,
+                '⏳ 等待 GeoFS 频率/机场数据超时，跳过 ' + label
+            );
+            if (!ready) return;
+            const json = await response.json();
+            const list = Array.isArray(json)
+                ? json
+                : (json && Array.isArray(json.airports) ? json.airports : [json]);
+            const records = [];
+            for (const item of list) collectComEntries(item, defaultType, records);
+            let added = 0;
+            for (const record of records) {
+                added += addComFrequency(record.icao, record.type, record.value) ? 1 : 0;
+            }
+            console.log(`✅ ${label}加载完成，共添加 ${added} 个频率`);
+            refreshTunableCOMFrequencies();
+            scheduleAtcRebuild();
+        } catch (err) {
+            console.warn(`⚠️ ${label}加载失败（可选功能）:`, err && err.message);
+        }
+    }
+
     // 刷新地图（优化版：只触发一次刷新）
     function refreshMap() {
         // 优先使用官方 API
@@ -436,10 +655,19 @@
             // 并行加载所有 ILS 数据源
             const ilsPromises = (CONFIG.ILS_DATA_URLS || []).map(url => loadILSData(url));
 
-            await Promise.all([gridPromise, ...ilsPromises]);
+            // 并行加载 ATC 管制频率与 ATIS 频率（可选文件，缺失时只提示不影响跑道功能）
+            const comPromises = [
+                ...(CONFIG.ATC_DATA_URLS || []).map(url => loadComData(url, null, 'ATC 管制频率')),
+                ...(CONFIG.ATIS_DATA_URLS || []).map(url => loadComData(url, 'ATIS', 'ATIS 频率'))
+            ];
+
+            await Promise.all([gridPromise, ...ilsPromises, ...comPromises]);
 
             // 地图 API 尚未就绪时，这里会把排队的跑道统一注册到新版地图图层
             await flushMapTasks();
+
+            // 把插件的机场/跑道合并进 GeoFS 4.0 的 ATC 跑道数据库
+            scheduleAtcRebuild(0);
 
             // 所有加载完成后统一刷新地图
             refreshMap();
@@ -453,4 +681,7 @@
     window.addCustomRunway = addCustomRunway;
     window.loadILSData = loadILSData;
     window.loadGridData = loadGridData;
+    window.loadATCData = (url) => loadComData(url, null, 'ATC 管制频率');
+    window.loadATISData = (url) => loadComData(url, 'ATIS', 'ATIS 频率');
+    window.rebuildAtcDatabase = rebuildAtcDatabase;
 })();
