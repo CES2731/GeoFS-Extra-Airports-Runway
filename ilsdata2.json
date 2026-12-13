@@ -58,5 +58,41 @@
         "freq": 110950,
         "slope": 3.0,
         "major": true
+    },
+    {
+        "icao": "ZSAM",
+        "ident": "25",
+        "lat": 118.374389,
+        "lon": 24.560282,
+        "heading": 237.95,
+        "lengthFt": 12467,
+        "widthFt": 148,
+        "freq": 109550,
+        "slope": 3.0,
+        "major": true
+    },
+    {
+        "icao": "ZSAM",
+        "ident": "06",
+        "lat": 118.353705,
+        "lon": 24.524468,
+        "heading": 57.94,
+        "lengthFt": 11811,
+        "widthFt": 148,
+        "freq": 110500,
+        "slope": 3.0,
+        "major": true
+    },
+    {
+        "icao": "ZSAM",
+        "ident": "24",
+        "lat": 24.543024517616313,
+        "lon": 118.37667973403407
+        "heading": 237.95,
+        "lengthFt": 11811,
+        "widthFt": 148,
+        "freq": 109300,
+        "slope": 3.0,
+        "major": true
     }
 ]
