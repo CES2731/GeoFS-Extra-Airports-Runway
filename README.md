@@ -3,8 +3,7 @@
 ## Now compatible with the latest game version(Geo4.0 ATC Update)!!
 
 ## What's new
-Add ATC/ATIS frequencies for extra runways
-Adapted for GeoFS 4.0
+Add ATC/ATIS frequencies for extra runways(still in testing phase)
 
 ## How to use
 
