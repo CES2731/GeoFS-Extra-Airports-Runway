@@ -2,6 +2,10 @@
 
 ## Now compatible with the latest game version(Geo4.0 ATC Update)!!
 
+## What's new
+Add ATC/ATIS frequencies for extra runways
+Adapted for GeoFS 4.0
+
 ## How to use
 
 1.Copy the **main.js** and paste it into the **browser console** or **Tampermonkey** (Recommend to import the console)
@@ -23,7 +27,7 @@ the new added runways have **usable PAPI light** ,**usebale ILS** , **Tp point o
 
 **If you have any runways need to add,please contact me and send me the relevant materials**
 
- Discord:MU2731
+ Discord:MU2731   Contributor:8888CP
 
   ### Runway List
 <details>
@@ -63,6 +67,7 @@ the new added runways have **usable PAPI light** ,**usebale ILS** , **Tp point o
 * ZBHH RWY07/25 RWY08/26 (**Hohhot Shengle Int.**)
 * ZSOF RWY14/23 (**Hefei Luogang,now closed**)
 * ZBYN RWY13R/31L
+* ZSAM RWY07/25 RWY06/24 (**Xiamen Xiang'an Int.**)
 
 </details>
 
